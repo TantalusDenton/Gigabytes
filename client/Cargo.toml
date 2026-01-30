@@ -1,0 +1,87 @@
+[package]
+name = "gigabytes"
+version = "1.0.0"
+edition = "2021"
+authors = ["Gigabytes Team"]
+description = "Gigabytes cloud storage desktop client"
+license = "Proprietary"
+repository = "https://github.com/gigabytes/client"
+
+[dependencies]
+# Async runtime
+tokio = { version = "1.35", features = ["full"] }
+
+# HTTP client
+reqwest = { version = "0.11", features = ["json", "rustls-tls"], default-features = false }
+
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# Configuration
+toml = "0.8"
+directories = "5.0"
+dirs = "5.0"
+
+# Secure credential storage
+keyring = "2.3"
+
+# Logging
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Error handling
+thiserror = "1.0"
+anyhow = "1.0"
+
+# CLI
+clap = { version = "4.4", features = ["derive"] }
+
+# System tray
+tray-icon = "0.11"
+tao = "0.24"
+
+# Image handling for tray icon
+image = "0.24"
+
+# NFS client
+nfs4 = { version = "0.2", optional = true }
+
+# File watching
+notify = "6.1"
+
+# LRU cache
+lru = "0.12"
+
+# Chrono for time handling
+chrono = { version = "0.4", features = ["serde"] }
+
+# UUID
+uuid = { version = "1.6", features = ["v4", "serde"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+fuser = "0.14"
+nix = { version = "0.27", features = ["fs", "user"] }
+libc = "0.2"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+winfsp = "0.5"
+windows = { version = "0.52", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+] }
+
+[features]
+default = ["nfs"]
+nfs = ["nfs4"]
+
+[build-dependencies]
+built = { version = "0.7", features = ["git2"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

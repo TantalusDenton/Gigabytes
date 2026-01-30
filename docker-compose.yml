@@ -1,0 +1,87 @@
+version: '3.8'
+
+services:
+  # PostgreSQL database
+  postgres:
+    image: postgres:16-alpine
+    container_name: gigabytes-postgres
+    environment:
+      POSTGRES_USER: gigabytes
+      POSTGRES_PASSWORD: gigabytes_dev_password
+      POSTGRES_DB: gigabytes
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gigabytes"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Backend API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: gigabytes-backend
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      DATABASE_URL: postgresql://gigabytes:gigabytes_dev_password@postgres:5432/gigabytes
+      JWT_SECRET: dev-jwt-secret-change-in-production-32chars
+      JWT_REFRESH_SECRET: dev-jwt-refresh-secret-change-in-prod32
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET}
+      STRIPE_PRICE_ID: ${STRIPE_PRICE_ID}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+      EFS_FILESYSTEM_ID: ${EFS_FILESYSTEM_ID}
+      EFS_SECURITY_GROUP_ID: ${EFS_SECURITY_GROUP_ID}
+      EFS_SUBNET_IDS: ${EFS_SUBNET_IDS}
+      EMAIL_FROM: noreply@gigabytes.app
+      FRONTEND_URL: http://localhost:5173
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+
+  # Web frontend (development)
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    container_name: gigabytes-web
+    environment:
+      VITE_API_URL: http://localhost:3000/api
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./web:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+
+  # Stripe webhook listener (development only)
+  stripe-cli:
+    image: stripe/stripe-cli:latest
+    container_name: gigabytes-stripe-cli
+    command: listen --forward-to http://backend:3000/api/webhooks/stripe
+    environment:
+      STRIPE_API_KEY: ${STRIPE_SECRET_KEY}
+    depends_on:
+      - backend
+    profiles:
+      - stripe
+
+volumes:
+  postgres_data:
+
+networks:
+  default:
+    name: gigabytes-network
